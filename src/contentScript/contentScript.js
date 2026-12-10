@@ -2,6 +2,109 @@ function shouldSkipHiddenContent(captureOptions = {}) {
     return captureOptions?.skipHiddenContent === true;
 }
 
+// Computed-style hints: how the page actually renders, recorded on the clone so
+// the offscreen converter (which has no CSS layout) can keep layout and text size.
+// Only written where the rendering differs from the tag default or the parent:
+//   data-ms-grid  number of computed grid columns
+//   data-ms-d     "b" = an inline tag rendered as a block
+//   data-ms-sz    font size / body font size, when >= 1.25 and different from parent
+//   data-ms-w     "7" = becomes bold here, "4" = stops being bold here
+const MS_INLINE_DEFAULT_TAGS = new Set([
+    'A', 'ABBR', 'B', 'BDI', 'BDO', 'CITE', 'CODE', 'DATA', 'DFN', 'EM', 'I', 'KBD',
+    'LABEL', 'MARK', 'Q', 'S', 'SAMP', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP',
+    'TIME', 'U', 'VAR', 'DEL', 'INS'
+]);
+const MS_SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'MATH', 'IFRAME', 'CANVAS', 'VIDEO', 'AUDIO', 'OBJECT']);
+const MS_BLOCK_DISPLAY = /^(block|flex|grid|list-item|table|flow-root)$/;
+
+function countGridTracks(value) {
+    return String(value || '')
+        .replace(/\[[^\]]*\]/g, ' ')
+        .split(/\s+/)
+        .filter(token => /^-?[\d.]+px$/.test(token))
+        .length;
+}
+
+function annotateComputedStyleHints(sourceRoot, clonedRoot, budget = {}) {
+    const maxElements = budget.maxElements || 15000;
+    const maxMs = budget.maxMs || 150;
+    const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+    const startedAt = now();
+    let visited = 0;
+    let truncated = false;
+
+    if (!sourceRoot || !clonedRoot || typeof window.getComputedStyle !== 'function') {
+        return { visited, truncated };
+    }
+
+    const rootStyle = window.getComputedStyle(sourceRoot, null);
+    const bodySize = parseFloat(rootStyle.fontSize) || 16;
+
+    function walk(sourceParent, clonedParent, parentBold, parentSize) {
+        const sourceChildren = Array.from(sourceParent.children || []);
+        const clonedChildren = Array.from(clonedParent.children || []);
+
+        for (let i = 0; i < sourceChildren.length && !truncated; i++) {
+            const source = sourceChildren[i];
+            const clone = clonedChildren[i];
+            if (!source || !clone || source.nodeName !== clone.nodeName) {
+                continue;
+            }
+            const tag = source.nodeName.toUpperCase();
+            if (MS_SKIP_TAGS.has(tag)) {
+                continue;
+            }
+
+            visited++;
+            if (visited > maxElements || (visited % 200 === 0 && now() - startedAt > maxMs)) {
+                truncated = true;
+                return;
+            }
+
+            const style = window.getComputedStyle(source, null);
+            const display = style.display;
+            if (display === 'none') {
+                continue;
+            }
+
+            // Absolutely/fixed positioned elements report display:block but sit outside
+            // the text flow (tooltips, screen-reader-only labels), so they never break a line.
+            const outOfFlow = style.position === 'absolute' || style.position === 'fixed';
+            if (MS_INLINE_DEFAULT_TAGS.has(tag) && MS_BLOCK_DISPLAY.test(display) && !outOfFlow) {
+                clone.setAttribute('data-ms-d', 'b');
+            }
+
+            if (display === 'grid' || display === 'inline-grid') {
+                const tracks = countGridTracks(style.gridTemplateColumns);
+                if (tracks > 0) {
+                    clone.setAttribute('data-ms-grid', String(tracks));
+                }
+            }
+
+            const weight = parseInt(style.fontWeight, 10) || (style.fontWeight === 'bold' ? 700 : 400);
+            const bold = weight >= 600;
+            if (bold !== parentBold) {
+                clone.setAttribute('data-ms-w', bold ? '7' : '4');
+            }
+
+            const size = parseFloat(style.fontSize) || parentSize;
+            if (size / bodySize >= 1.25 && Math.abs(size - parentSize) > 0.5) {
+                clone.setAttribute('data-ms-sz', (size / bodySize).toFixed(2));
+            }
+
+            walk(source, clone, bold, size);
+        }
+    }
+
+    const rootWeight = parseInt(rootStyle.fontWeight, 10) || 400;
+    walk(sourceRoot, clonedRoot, rootWeight >= 600, bodySize);
+
+    if (truncated) {
+        clonedRoot.setAttribute('data-ms-truncated', '1');
+    }
+    return { visited, truncated };
+}
+
 function getHTMLOfDocument(captureOptions = {}) {
     const clonedDocument = document.implementation.createHTMLDocument('');
     const clonedHtml = document.documentElement.cloneNode(true);
@@ -36,6 +139,13 @@ function getHTMLOfDocument(captureOptions = {}) {
 
     if (!href || !href.startsWith(window.location.origin)) {
         baseEl.setAttribute('href', window.location.href);
+    }
+
+    // Record style hints while source and clone still line up node for node
+    // (before hidden-node removal changes the clone's shape).
+    if (document.body && clonedDocument.body) {
+        annotateComputedStyleHints(document.body, clonedDocument.body);
+        clonedDocument.documentElement.setAttribute('data-ms-vw', String(window.innerWidth || 0));
     }
 
     // remove hidden content from the cloned page only
@@ -345,6 +455,8 @@ function cleanElementCloneForMarkdown(sourceElement, clonedElement, captureOptio
     if (!clonedElement || clonedElement.nodeType !== Node.ELEMENT_NODE) {
         return null;
     }
+
+    annotateComputedStyleHints(sourceElement, clonedElement);
 
     if (shouldSkipHiddenContent(captureOptions)) {
         removeHiddenNodes(sourceElement, clonedElement);

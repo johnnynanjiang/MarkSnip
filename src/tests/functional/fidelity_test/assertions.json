@@ -1,0 +1,22 @@
+{
+  "mustContain": [
+    "## Original source\n\nUrl - https://stringers.io/appdb/#app/ios_6775767149\nTitle - Widget Vocabulary: Learn Words\nAuthor -\nDate -\n\n---",
+    "**$3.9万**",
+    "**9 月下旬起在 Meta 用土耳其语、越南语等投数百条「我把单词放上锁屏」短视频。**",
+    "**投没投广告**\n\nMeta 在投 340 条视频",
+    "**选词偏「好看的冷僻词」,做成壁纸风小组件**\n\n"
+  ],
+  "mustNotContain": [
+    "**$3.9万**_区间",
+    "**投没投广告**Meta",
+    "**选词偏「好看的冷僻词」,做成壁纸风小组件**商店图"
+  ],
+  "tables": [
+    { "cols": 6, "bodyRows": 2 },
+    { "cols": 2, "bodyRows": 1 },
+    { "cols": 2, "bodyRows": 1 },
+    { "cols": 2, "bodyRows": 2 },
+    { "cols": 2, "bodyRows": 1 },
+    { "cols": 2, "bodyRows": 1 }
+  ]
+}

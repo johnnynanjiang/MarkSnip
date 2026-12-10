@@ -136,3 +136,58 @@ describe('Content Script DOM Capture', () => {
     expect(mathNode.getAttribute('marksnip-latex')).toBe('E=mc^2');
   });
 });
+
+describe('Content Script computed-style hints', () => {
+  const realGetComputedStyle = window.getComputedStyle;
+
+  // JSDOM has no layout, so computed styles come from a per-id table.
+  const styles = {
+    root: { fontSize: '16px', fontWeight: '400' },
+    lead: { display: 'block', fontSize: '22px', fontWeight: '650' },
+    grid: { display: 'grid', gridTemplateColumns: '[a] 200px 200px 200px' },
+    card: { display: 'block' },
+    label: { display: 'block' },
+    srOnly: { display: 'block', position: 'absolute' }
+  };
+
+  beforeEach(() => {
+    document.documentElement.innerHTML = `
+      <head></head>
+      <body id="root">
+        <p id="lead">Big bold lead sentence.</p>
+        <div id="grid"><div id="card"><i id="label">Label</i></div></div>
+        <p>Text<span id="srOnly">screen reader text</span> continues.</p>
+      </body>`;
+    window.getComputedStyle = (element) => ({
+      display: 'inline', position: 'static', fontSize: '16px', fontWeight: '400', gridTemplateColumns: 'none',
+      ...(styles[element.id] || {})
+    });
+  });
+
+  afterEach(() => {
+    window.getComputedStyle = realGetComputedStyle;
+  });
+
+  test('writes grid, block, size and weight hints to the clone only', () => {
+    const before = document.documentElement.outerHTML;
+    const { dom } = getSelectionAndDom({});
+    expect(document.documentElement.outerHTML).toBe(before);
+
+    const captured = new DOMParser().parseFromString(dom, 'text/html');
+    const lead = captured.getElementById('lead');
+    expect(lead.getAttribute('data-ms-w')).toBe('7');
+    expect(lead.getAttribute('data-ms-sz')).toBe('1.38');
+    expect(captured.getElementById('grid').getAttribute('data-ms-grid')).toBe('3');
+    expect(captured.getElementById('label').getAttribute('data-ms-d')).toBe('b');
+    expect(captured.getElementById('card').hasAttribute('data-ms-d')).toBe(false);
+    expect(captured.getElementById('srOnly').hasAttribute('data-ms-d')).toBe(false);
+    expect(captured.documentElement.getAttribute('data-ms-vw')).toBeTruthy();
+  });
+
+  test('stops at the element budget and marks the capture as truncated', () => {
+    const clone = document.body.cloneNode(true);
+    const result = annotateComputedStyleHints(document.body, clone, { maxElements: 1 });
+    expect(result.truncated).toBe(true);
+    expect(clone.getAttribute('data-ms-truncated')).toBe('1');
+  });
+});

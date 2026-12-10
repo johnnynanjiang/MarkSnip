@@ -1,0 +1,8 @@
+{
+  "url": "https://stringers.io/appdb/#app/ios_6775767149",
+  "liveTitle": "Widget Vocabulary: Learn Words",
+  "savedAt": "2026-12-10T13:05:52+11:00",
+  "savedWith": "SingleFile",
+  "viewport": { "width": 1440, "height": 900 },
+  "template": "## Original source\n\nUrl - {pageURL}\nTitle - {pageTitle}\nAuthor - {byline}\nDate - {publishedTime:YYYY-MM-DD}\n\n---\n\n"
+}

@@ -1538,6 +1538,14 @@ function getReadabilityRecoveryApi() {
   };
 }
 
+function getStyleHintsApi() {
+  return globalThis.markSnipStyleHints || {
+    applyStyleHints: () => null,
+    protectHintedParagraphs: () => 0,
+    stripHintAttributes: html => html
+  };
+}
+
 function getReaderSemanticsApi() {
   return globalThis.MarkSnipReaderSemantics || {
     prepareReaderDomForReadability(document) {
@@ -1819,6 +1827,11 @@ function prepareDomForReadability(dom, options, recoveryApi, context = {}) {
     header.outerHTML = header.outerHTML;
   });
 
+  // Keep capture-time style hints through Readability's div-to-paragraph rewrite.
+  if (dom.documentElement?.hasAttribute?.('data-ms-vw')) {
+    getStyleHintsApi().protectHintedParagraphs(dom);
+  }
+
   recoveryApi.annotateStructuralAnchors(dom);
 
   return { dom, math };
@@ -1855,6 +1868,13 @@ function finalizeArticleMetadata(article, dom, pageUrl, math, recoveryApi, optio
   if (recoveredContent !== article.content) {
     Object.assign(article, buildRecoveredArticle(article, recoveredContent));
   }
+
+  // Layout and text size from capture-time style hints (grids, blocks, large bold text).
+  const styledContent = getStyleHintsApi().applyStyleHints(article.content, { document: dom });
+  if (styledContent) {
+    article.content = styledContent;
+  }
+  article.content = getStyleHintsApi().stripHintAttributes(article.content);
 
   article.content = recoveryApi.stripStructuralAnchorsFromHtml(article.content);
   if (context?.readerView) {
