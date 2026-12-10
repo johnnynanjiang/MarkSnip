@@ -9,7 +9,7 @@
 
 Some things are there in the input but missing in the output
 
-- `赛道 锁屏小组件背单词 · 这一波最早做出量的 · 共 9 家在做,3 家赚到钱 · 近 3 个月又进来 7 家 看这条赛道 →` is in the input but missing in the output
+- `赛道 锁屏小组件背单词 · 这一波最早做出量的 · 共 9 家在做,3 家赚到钱 · 近 3 个月又进来 7 家 看这条赛道 →` is in the input but missing in the output 
 
 - `估算月收入 月下载 ... 开发者` is a table layout in the input, somehow it is not formatted as a table in the output
 
@@ -17,10 +17,15 @@ Some things are there in the input but missing in the output
 
 - `能学什么 ... 谁做的` is a tiled layout in the input, but it is flat and plain in the output
 
+JJ: 
 
-Somehow there are some discrepencies, can you identify them and advise how to fix?
+- The above 4 issues are all invalid, this is the way the converter works by designed.
+- Does that mean the offscreen HTML document does not have any CSS styling applied?
+- Is it the case for all html to markdown converters?
+- Is it technically feasible and promising that we can retain as much as formatting as possible from the HTML input?
+- What is the minimum effort to retain high level layout and text size applied by CSS?
 
-2. There should be some meta data fetch from the original page, no need to have additional files for them, just build them in the same output markdown file at the top. I've put them in the output as follows
+2. There should be some meta data fetch from the original page, no need to have additional files for them, just build them in the same output markdown file at the top. I've put them in the output as follows:
 
 ```
 ## Original source
@@ -29,8 +34,9 @@ Url - https://stringers.io/appdb/#app/ios_6775767149
 Title - Widget Vocabulary: Learn Words
 Author -
 Date -
-
 ```
+
+What is the minimum effort to achieve this?
 
 ## Expectation
 
