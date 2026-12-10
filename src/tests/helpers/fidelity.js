@@ -3,7 +3,8 @@
  *   input.html          the page as saved (SingleFile, self-contained)
  *   input.hinted.html   the same page captured in Chromium with style hints
  *                       (scripts/capture-fidelity-fixture.js); used when present
- *   source.json         { url, liveTitle, viewport, template }
+ *   source.json         { url, liveTitle, viewport, template? } (template defaults to
+ *                       the extension's default front matter)
  *   assertions.json     page-specific checks (see checkAssertions)
  *   expected_output.md  reviewed golden Markdown (UPDATE_FIDELITY=1 rewrites it)
  *
@@ -53,7 +54,7 @@ function normalizeMarkdown(markdown) {
     .trim() + '\n';
 }
 
-/** Extracts and converts a case with its template (source.json "template"). */
+/** Extracts and converts a case with the extension defaults (or source.json "template"). */
 function runCase(fidelityCase) {
   const html = fs.readFileSync(fidelityCase.inputPath, 'utf8');
   const article = extractArticle(html, fidelityCase.source.url);
@@ -62,14 +63,14 @@ function runCase(fidelityCase) {
   }
   const win = loadOffscreenWindow();
   win.__fidelityArticle = article;
-  win.__fidelityTemplate = fidelityCase.source.template || '';
+  win.__fidelityTemplate = fidelityCase.source.template ?? null;
   const markdown = win.eval(`(() => {
     const options = {
       ...defaultOptions,
       downloadImages: false,
-      includeTemplate: !!window.__fidelityTemplate,
-      frontmatter: window.__fidelityTemplate,
-      backmatter: ''
+      ...(window.__fidelityTemplate === null
+        ? {}
+        : { includeTemplate: true, frontmatter: window.__fidelityTemplate, backmatter: '' })
     };
     const effective = createEffectiveMarkdownOptions(window.__fidelityArticle, options, false);
     return turndown(window.__fidelityArticle.content, effective, window.__fidelityArticle).markdown;

@@ -103,12 +103,41 @@ Install from [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/ma
 
 ### Load unpacked (Chrome)
 
-1. `cd src`
-2. `npm ci`
-3. `npm run build:manifests`
-4. Open `chrome://extensions`
-5. Enable Developer mode
-6. Click **Load unpacked** and select `src/.build/chrome`
+```bash
+cd src
+npm ci
+npm run build:local
+```
+
+`build:local` builds `src/.build/chrome` and checks that every file the extension loads is in the build. It then prints the folder's full path, copying it to the clipboard on macOS. Then:
+
+1. Open `chrome://extensions` and turn on **Developer mode** (top right).
+2. Click **Load unpacked** and select `src/.build/chrome`. On macOS, press <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> in the dialog and paste the copied path.
+3. If the Chrome Web Store version of MarkSnip is installed, disable it. Both register the same shortcuts and context menus.
+
+After changing the code, run `npm run build:local` again. Then click the reload icon on the MarkSnip card in `chrome://extensions` and refresh the tabs you want to clip. Open tabs keep the old content script until they're refreshed.
+
+Chrome doesn't let a script install an unpacked extension into your everyday profile, so **Load unpacked** is a one-time manual step.
+
+#### Try a build without installing it
+
+```bash
+npm run build:local -- --try                # opens https://example.com/
+npm run build:local -- --try <url>          # opens <url>
+```
+
+This opens a separate Chromium window with a temporary profile and the build already loaded, leaving your own Chrome untouched. Closing the window ends the command and deletes the profile, including any settings you changed in it. The first run needs Playwright's Chromium: `npx playwright install chromium`.
+
+#### Make a .zip
+
+```bash
+cd src/.build/chrome
+zip -qr ../../../dist/marksnip-chrome-$(node -p "require('./manifest.json').version").zip . -x '*.DS_Store'
+```
+
+This writes `dist/marksnip-chrome-<version>.zip` at the repository root, from the build you just checked. `npm run build:chrome` makes the same zip, but also regenerates `src/shared/release-highlights.json` as part of the release flow.
+
+Chrome doesn't install a .zip by drag and drop. The zip is for sharing or for the Chrome Web Store. To install it yourself, unzip it and use **Load unpacked** on the unzipped folder.
 
 ### Load unpacked (Firefox)
 
@@ -217,6 +246,7 @@ npm ci
 - `npm run lint:js`: ESLint
 - `npm run audit:i18n`: check locale key parity and exact-English fallback strings
 - `npm run build:manifests`: generate the browser-specific manifests and release highlights
+- `npm run build:local`: build and check `src/.build/chrome` for a local **Load unpacked** install; `-- --try [url]` opens it in a temporary Chromium profile (see [Load unpacked (Chrome)](#load-unpacked-chrome))
 - `npm run build`: Firefox package build via `web-ext`
 - `npm run build:chrome`: Chrome ZIP package
 - `npm run build:all`: build the Firefox and Chrome artifacts

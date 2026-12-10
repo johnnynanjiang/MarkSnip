@@ -2483,7 +2483,7 @@ async function activateElementPicker(e) {
 }
 
 const defaultOptions = {
-    includeTemplate: false,
+    includeTemplate: true,
     clipSelection: true,
     downloadImages: false,
     imageBundleZip: false,

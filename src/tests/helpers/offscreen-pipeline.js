@@ -41,6 +41,9 @@ function resolveOptions(win, overrides = {}) {
   return {
     ...defaults,
     downloadImages: false,
+    // Conversion tests compare the Markdown body; the default template is off here
+    // unless a test turns it on.
+    includeTemplate: false,
     ...overrides,
     tableFormatting: { ...defaults.tableFormatting, ...(overrides.tableFormatting || {}) }
   };

@@ -389,9 +389,9 @@ test.describe('Batch Processing E2E', () => {
   test('combines pages into one document with a single template wrapper', async () => {
     test.setTimeout(240000);
 
-    // includeTemplate is off by default; turn it on so the test exercises the
-    // template path. Combined output must suppress per-page templates and add
-    // exactly one document-level frontmatter/backmatter wrapper.
+    // includeTemplate is on by default; set it explicitly so the test always
+    // exercises the template path. Combined output must suppress per-page templates
+    // and add exactly one document-level frontmatter/backmatter wrapper.
     const state = await withTemporarySyncOptions(serviceWorker, {
       includeTemplate: true
     }, async () => (
@@ -419,26 +419,32 @@ test.describe('Batch Processing E2E', () => {
     expect(combined).toContain('Beta Fixture Heading');
     expect(combined).toContain('const beta = true;');
 
-    // The excerpt block is unique to the default frontmatter template. Without
+    // The "## Original source" block is the default frontmatter template. Without
     // suppression each page would carry its own, so two URLs would yield two
     // blocks; the fix collapses it to one document-level wrapper.
-    const templateBlocks = combined.match(/> ## Excerpt/g) || [];
+    const templateBlocks = combined.match(/^## Original source$/gm) || [];
     expect(templateBlocks).toHaveLength(1);
 
     // The single frontmatter sits at the top of the assembled document.
-    expect(combined.startsWith('---\ncreated:')).toBeTruthy();
+    expect(combined.startsWith('## Original source\n')).toBeTruthy();
   });
 
   for (const batchCase of deterministicCases) {
     test(batchCase.name, async () => {
       test.setTimeout(240000);
 
-      const state = await runSingleUrlBatchCapture(
-        context,
-        extensionId,
-        serviceWorker,
-        fixtureUrl(batchCase.path)
-      );
+      // Snapshots cover the converted body. The default template would add the
+      // fixture server's random port (Url line), so it is off for these captures.
+      const state = await withTemporarySyncOptions(serviceWorker, {
+        includeTemplate: false
+      }, async () => (
+        await runSingleUrlBatchCapture(
+          context,
+          extensionId,
+          serviceWorker,
+          fixtureUrl(batchCase.path)
+        )
+      ));
       const finalUpdate = getFinalProgressUpdate(state);
       const seenUrls = getProgressUrls(state);
       const markdownFiles = getCapturedMarkdownFiles(state);

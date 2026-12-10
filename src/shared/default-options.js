@@ -44,10 +44,12 @@ const defaultOptions = {
     prettyPrint: true,
     centerText: true
   },
-  frontmatter: "---\ncreated: {date:YYYY-MM-DDTHH:mm:ss} (UTC {date:Z})\ntags: [{keywords}]\nsource: {pageURL}\nauthor: {byline}\n---\n\n# {pageTitle}\n\n> ## Excerpt\n> {excerpt}\n\n---",
+  // Source metadata at the top of every clip. Empty fields (no author or publish
+  // date on the page) stay blank rather than being guessed.
+  frontmatter: "## Original source\n\nUrl - {pageURL}\nTitle - {pageTitle}\nAuthor - {byline}\nDate - {publishedTime:YYYY-MM-DD}\n\n---\n",
   backmatter: "",
   title: "{pageTitle}",
-  includeTemplate: false,
+  includeTemplate: true,
   saveAs: false,
   downloadImages: false,
   imageBundleZip: false,

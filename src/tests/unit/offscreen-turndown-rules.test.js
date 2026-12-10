@@ -44,7 +44,8 @@ describe('offscreen Turndown rules (real pipeline)', () => {
   });
 
   async function toMarkdown(bodyHtml, overrides = {}, articleOverrides = {}) {
-    const options = Object.assign({}, win.eval('defaultOptions'), { downloadImages: false }, overrides);
+    // These tests compare the Markdown body, so the default template is off unless overridden.
+    const options = Object.assign({}, win.eval('defaultOptions'), { downloadImages: false, includeTemplate: false }, overrides);
     const article = Object.assign({
       content: bodyHtml,
       baseURI: 'https://example.com/post/',
@@ -56,6 +57,31 @@ describe('offscreen Turndown rules (real pipeline)', () => {
     const result = await win.eval('convertArticleToMarkdown(window.__article, false, window.__options)');
     return result.markdown;
   }
+
+  describe('default template', () => {
+    test('is on by default and puts the source metadata at the top', async () => {
+      const defaults = win.eval('defaultOptions');
+      expect(defaults.includeTemplate).toBe(true);
+      const md = await toMarkdown('<p>Body</p>', { includeTemplate: true, frontmatter: defaults.frontmatter }, {
+        pageURL: 'https://example.com/post/#part',
+        pageTitle: 'Post title',
+        byline: 'Ada',
+        publishedTime: '2024-05-01T10:00:00Z'
+      });
+      expect(md).toBe('## Original source\n\nUrl - https://example.com/post/#part\nTitle - Post title\nAuthor - Ada\nDate - 2024-05-01\n\n---\n\nBody\n');
+    });
+
+    test('leaves Author and Date blank when the page has none', async () => {
+      const defaults = win.eval('defaultOptions');
+      const md = await toMarkdown('<p>Body</p>', { includeTemplate: true, frontmatter: defaults.frontmatter }, {
+        pageURL: 'https://example.com/post/',
+        pageTitle: 'Post title',
+        byline: null,
+        publishedTime: null
+      });
+      expect(md.startsWith('## Original source\n\nUrl - https://example.com/post/\nTitle - Post title\nAuthor - \nDate - \n\n---\n')).toBe(true);
+    });
+  });
 
   describe('fenced code blocks', () => {
     test('uses a longer fence when the code contains a ``` fence', async () => {

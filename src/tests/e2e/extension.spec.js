@@ -1796,7 +1796,8 @@ test.describe('MarkSnip Extension E2E', () => {
             calls.push({
               type: message.type,
               title: message.title,
-              markdownSnippet: String(message.markdown || '').slice(0, 80)
+              // Long enough to get past the default "## Original source" block.
+              markdownSnippet: String(message.markdown || '').slice(0, 400)
             });
             return null;
           }
